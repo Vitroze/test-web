@@ -1,84 +1,39 @@
-@using Sandbox;
-@using Sandbox.UI;
-@inherits PanelComponent
-
-<root>
-	<WebPanel @ref="Web" class="web"></WebPanel>
-	<label class="hint">F2 : afficher / cacher le panneau</label>
-</root>
-
-@code
-{
-	// Si vrai : charge la page embarquee dans le projet (MicPage.cs).
-	// Si faux : charge l'adresse du champ Url.
-	[Property] public bool UseLocalPage { get; set; } = true;
-	[Property] public string Url { get; set; } = "https://mictests.com/";
-
-	WebPanel Web { get; set; }
-	bool visible = true;
-
-	protected override void OnEnabled()
-	{
-		Mouse.Visibility = MouseVisibility.Visible;
-	}
-
-	protected override void OnAfterTreeRender( bool firstTime )
-	{
-		base.OnAfterTreeRender( firstTime );
-
-		if ( firstTime && Web != null )
-		{
-			Web.Surface.Url = UseLocalPage ? MicPage.DataUrl : Url;
-			Log.Info( $"[WEB] chargement : {(UseLocalPage ? "page locale (data:)" : Url)}" );
-		}
-	}
-
-	protected override void OnUpdate()
-	{
-		if ( Input.Keyboard.Pressed( "F2" ) )
-		{
-			visible = !visible;
-			Panel.SetClass( "hidden", !visible );
-			Log.Info( $"[WEB] panneau visible : {visible}" );
-		}
-	}
-
-	protected override int BuildHash() => System.HashCode.Combine( UseLocalPage, Url );
-}
-
+<!DOCTYPE html>
+<html><head><meta charset="utf-8"><title>Test micro</title>
 <style>
-	MicWebTest
-	{
-		position: absolute;
-		left: 0;
-		top: 0;
-		width: 100%;
-		height: 100%;
-		pointer-events: none;
-	}
-
-	MicWebTest.hidden .web
-	{
-		opacity: 0;
-		pointer-events: none;
-	}
-
-	.web
-	{
-		position: absolute;
-		top: 50px;
-		left: 50px;
-		width: 900px;
-		height: 600px;
-		pointer-events: all;
-	}
-
-	.hint
-	{
-		position: absolute;
-		bottom: 20px;
-		left: 50px;
-		color: white;
-		font-size: 18px;
-	}
-</style>
+body{font-family:sans-serif;background:#111;color:#eee;margin:16px}
+button{font-size:18px;padding:10px 18px}
+#w{background:#333;width:320px;margin:12px 0}
+#b{height:24px;width:0%;background:#3c3}
+pre{background:#222;padding:8px;white-space:pre-wrap}
+</style></head><body>
+<h3>Test micro (page locale s&amp;box)</h3>
+<button id="s">Activer le micro</button>
+<div id="w"><div id="b"></div></div>
+<div>Niveau : <span id="l">-</span> | Page active : <span id="a">0</span> s</div>
+<pre id="o"></pre>
+<script>
+const o=document.getElementById('o');
+function log(m){o.textContent+=m+"\n";}
+log("origin : "+location.origin);
+log("isSecureContext : "+window.isSecureContext);
+log("mediaDevices : "+(navigator.mediaDevices?"present":"ABSENT"));
+let t=0;setInterval(()=>{t++;document.getElementById('a').textContent=t;},1000);
+document.getElementById('s').onclick=async()=>{
+  try{
+    if(!navigator.mediaDevices){log("ECHEC : navigator.mediaDevices absent (contexte non securise ?)");return;}
+    const st=await navigator.mediaDevices.getUserMedia({audio:true});
+    log("Micro accorde.");
+    const c=new (window.AudioContext||window.webkitAudioContext)();
+    const an=c.createAnalyser();an.fftSize=512;
+    c.createMediaStreamSource(st).connect(an);
+    const d=new Uint8Array(an.fftSize);
+    (function f(){an.getByteTimeDomainData(d);let p=0;
+      for(const v of d)p=Math.max(p,Math.abs(v-128));
+      const x=Math.min(100,Math.round(p/128*100));
+      document.getElementById('b').style.width=x+'%';
+      document.getElementById('l').textContent=x+' %';
+      requestAnimationFrame(f);})();
+  }catch(e){log("ECHEC micro : "+e.name+" - "+e.message);}
+};
+</script></body></html>
