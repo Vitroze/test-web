@@ -1,0 +1,84 @@
+@using Sandbox;
+@using Sandbox.UI;
+@inherits PanelComponent
+
+<root>
+	<WebPanel @ref="Web" class="web"></WebPanel>
+	<label class="hint">F2 : afficher / cacher le panneau</label>
+</root>
+
+@code
+{
+	// Si vrai : charge la page embarquee dans le projet (MicPage.cs).
+	// Si faux : charge l'adresse du champ Url.
+	[Property] public bool UseLocalPage { get; set; } = true;
+	[Property] public string Url { get; set; } = "https://mictests.com/";
+
+	WebPanel Web { get; set; }
+	bool visible = true;
+
+	protected override void OnEnabled()
+	{
+		Mouse.Visibility = MouseVisibility.Visible;
+	}
+
+	protected override void OnAfterTreeRender( bool firstTime )
+	{
+		base.OnAfterTreeRender( firstTime );
+
+		if ( firstTime && Web != null )
+		{
+			Web.Surface.Url = UseLocalPage ? MicPage.DataUrl : Url;
+			Log.Info( $"[WEB] chargement : {(UseLocalPage ? "page locale (data:)" : Url)}" );
+		}
+	}
+
+	protected override void OnUpdate()
+	{
+		if ( Input.Keyboard.Pressed( "F2" ) )
+		{
+			visible = !visible;
+			Panel.SetClass( "hidden", !visible );
+			Log.Info( $"[WEB] panneau visible : {visible}" );
+		}
+	}
+
+	protected override int BuildHash() => System.HashCode.Combine( UseLocalPage, Url );
+}
+
+<style>
+	MicWebTest
+	{
+		position: absolute;
+		left: 0;
+		top: 0;
+		width: 100%;
+		height: 100%;
+		pointer-events: none;
+	}
+
+	MicWebTest.hidden .web
+	{
+		opacity: 0;
+		pointer-events: none;
+	}
+
+	.web
+	{
+		position: absolute;
+		top: 50px;
+		left: 50px;
+		width: 900px;
+		height: 600px;
+		pointer-events: all;
+	}
+
+	.hint
+	{
+		position: absolute;
+		bottom: 20px;
+		left: 50px;
+		color: white;
+		font-size: 18px;
+	}
+</style>
